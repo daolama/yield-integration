@@ -2,6 +2,7 @@ package com.example.service
 
 import com.example.api.model.*
 import com.example.dto.yield.*
+import com.example.protocols.daolama.DAOLamaService
 import com.example.protocols.stonfi.StonfiV1Service
 import com.example.repository.PoolsRepository
 import com.example.utils.ObjectMappers
@@ -19,7 +20,8 @@ class YieldService(
     private val yieldBoostsService: YieldBoostsService,
     private val yieldTradingStatisticsService: YieldTradingStatisticsService,
     private val tokenService: TokenService,
-    private val stonfiV1Service: StonfiV1Service
+    private val stonfiV1Service: StonfiV1Service,
+    private val daolamaService: DAOLamaService,
     // TODO: add you service here, like stonfiV1Service
 ) {
 
@@ -95,9 +97,28 @@ class YieldService(
                 )
                 ApiYieldSearchWrapper(stat, mapper(poolHolder))
             }
+
+        val daolamaPositions = if (protocols.contains(YieldProtocols.DAOLAMA)) {
+            daolamaService.getUserPositions(userAddress).associateBy { it.first }
+        } else {
+            emptyMap()
+        }.filter { it.key in pools.keys }
+            .mapNotNull { (poolAddress, balance) ->
+                val poolHolder = pools[poolAddress] ?: return@mapNotNull null
+                val stat = ApiPoolStatistics(
+                    poolHolder.stat.tvlUsd,
+                    balance.second,
+                    0.0,
+                    poolHolder.stat.apr,
+                    poolHolder.stat.lpApr,
+                    poolHolder.stat.boostApr
+                )
+                ApiYieldSearchWrapper(stat, mapper(poolHolder))
+            }
         // TODO: implement interaction with your protocol in a same way
         //  implement `getUserPositions` as you wish, you may pass any arguments here
         userPositions.addAll(stonfiPositions)
+        userPositions.addAll(daolamaPositions)
 
         return userPositions
     }
@@ -149,6 +170,17 @@ class YieldService(
                 )
             }
 
+            is YieldPoolFieldsDAOLama -> {
+                val poolInfo = mapper(item) as ApiYieldSearchDAOLama
+                val poolData = daolamaService.getPoolData(item.poolAddress)
+                ApiYieldDetailsDAOLama(
+                    pool = poolInfo,
+                    lpTokenSupply = poolData.lpTokenSupply,
+                    lockedBalance = poolData.lockedBalance,
+                    freeBalance = poolData.freeBalance
+                )
+            }
+
             else -> TODO("When you implement new YieldPoolFields_<Protocol>, add it here, and provide latest data to user")
         }
     }
@@ -167,6 +199,13 @@ class YieldService(
                     userData.first, // user's lp amount
                     userData.second, // user's jetton wallet
                     emptyList() // boosts
+                )
+            )
+        } else if (poolHolder.protocol == YieldProtocols.DAOLAMA) {
+            val userData = daolamaService.getUserPosition(poolAddress, userAddress)
+            ApiYieldUserDetails(
+                ApiYieldUserDetailsDAOLama(
+                    lpAmount = userData.second,
                 )
             )
         } else {
@@ -243,6 +282,13 @@ class YieldService(
                 null,
                 null,
                 null
+            )
+
+            is YieldPoolFieldsDAOLama -> ApiYieldSearchDAOLama(
+                address = item.poolAddress,
+                protocol = item.protocol.value,
+                lpToken = tokenService.toApiModel(item.poolAddress),
+                quoteToken = tokenService.toApiModel(it.asset),
             )
 
             else -> TODO("Implement your YieldPoolFields, which returns main info about your pool")

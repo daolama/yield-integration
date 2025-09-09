@@ -546,6 +546,7 @@ components:
         - coffee
         - tonco
         - tonstakers
+        - daolama
     ApiPoolStatistics:
       type: object
       required:
@@ -624,6 +625,24 @@ components:
 
 
     # TODO: Add new object, ApiYieldSearch_<Type> here
+    ApiYieldSearch_DAOLama:
+      type: object
+      required:
+        - address
+        - protocol
+        - lp_token
+        - quote_token
+      properties:
+        address:
+          type: string
+          description: DAOLama pool address
+        protocol:
+          type: string
+          example: daolama
+        lp_token:
+          $ref: '#/components/schemas/ApiToken'
+        quote_token:
+          $ref: '#/components/schemas/ApiToken'
     ApiYieldSearchWrapper:
       type: object
       required:
@@ -636,10 +655,12 @@ components:
           # TODO: extend this object with ApiYieldSearch_<Type>
           oneOf:
             - $ref: '#/components/schemas/ApiPool'
+            - $ref: '#/components/schemas/ApiYieldSearch_DAOLama'
           discriminator:
             propertyName: 'yieldTypeResolver'
             mapping:
               dex_pool: '#/components/schemas/ApiPool'
+              daolama_pool: '#/components/schemas/ApiYieldSearch_DAOLama'
     ApiYieldSearchResponse:
       type: object
       required:
@@ -655,6 +676,25 @@ components:
             $ref: '#/components/schemas/ApiYieldSearchWrapper'
 
     # TODO: Add new object, ApiYieldDetails_<Type> here
+    ApiYieldDetails_DAOLama:
+      type: object
+      required:
+        - pool
+        - lp_token_supply
+        - locked_balance
+        - free_balance
+      properties:
+        pool:
+          $ref: '#/components/schemas/ApiYieldSearch_DAOLama'
+        lp_token_supply:
+          type: string
+          description: Absolute value of total minted LP for this pool
+        locked_balance:
+          type: string
+          description: Borrowed balance
+        free_balance:
+          type: string
+          description: Free balance to borrow
     ApiYieldDetails_Dex:
       type: object
       required:
@@ -683,12 +723,22 @@ components:
           # TODO: extend this object with ApiYieldDetails_<Type>, don't forget to update discriminator
           oneOf:
             - $ref: '#/components/schemas/ApiYieldDetails_Dex'
+            - $ref: '#/components/schemas/ApiYieldDetails_DAOLama'
           discriminator:
             propertyName: 'yieldTypeResolver'
             mapping:
               dex_pool: '#/components/schemas/ApiYieldDetails_Dex'
+              daolama_pool: '#/components/schemas/ApiYieldDetails_DAOLama'
 
     # TODO: Add new object, ApiYieldUserDetails_<Type> here
+    ApiYieldUserDetails_DAOLama:
+      type: object
+      required:
+        - lp_amount
+      properties:
+        lp_amount:
+          type: string
+          description: Amount of lp token, which can be burned to get quote token.
     ApiYieldUserDetails_Dex:
       type: object
       required:
@@ -720,6 +770,7 @@ components:
             propertyName: 'yieldTypeResolver'
             mapping:
               dex_pool: '#/components/schemas/ApiYieldUserDetails_Dex'
+              daolama_pool: '#/components/schemas/ApiYieldUserDetails_DAOLama'
 
     # TODO: Add new object, ApiYieldInteractionRequest_<Type> here
     ApiYieldInteractionRequest_DexStonfiWithdrawFromStaking:
